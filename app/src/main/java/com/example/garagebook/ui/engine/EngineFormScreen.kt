@@ -41,7 +41,7 @@ fun EngineFormScreen(
 
     // Initialize image files
     LaunchedEffect(Unit) {
-        viewModel.initializeImageFiles(context)
+        viewModel.prepareCameraTempFile(context)
     }
 
     // Gallery launcher
@@ -57,7 +57,7 @@ fun EngineFormScreen(
         contract = ActivityResultContracts.TakePicture(),
         onResult = { success ->
             if (success) {
-                viewModel.onCameraImageCaptured()
+                viewModel.onCameraImageCaptured(context)
             }
         }
     )
@@ -90,7 +90,7 @@ fun EngineFormScreen(
                 onCameraClick = {
                     when (cameraPermissionState.status) {
                         PermissionStatus.Granted -> {
-                            cameraLauncher.launch(viewModel.photoUri)
+                            cameraLauncher.launch(viewModel.tempCameraUri)
                         }
                         is PermissionStatus.Denied -> {
                             if ((cameraPermissionState.status as PermissionStatus.Denied).shouldShowRationale) {
