@@ -1,9 +1,11 @@
 package com.example.garagebook.ui.engine.models
 
+import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.provider.MediaStore
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -29,11 +31,10 @@ class EngineFormViewModel : ViewModel() {
     // Permission dialog
     var showRationaleDialog by mutableStateOf(false)
 
-    // File handling
-    lateinit var photoFile: File
-    lateinit var photoUri: Uri
+    // Photo temp storage for camera capture
+    lateinit var tempCameraFile: File
+    lateinit var tempCameraUri: Uri
 
-    // Calculated displacement
     val displacement: Double
         get() = calculateDisplacement()
 
@@ -53,20 +54,48 @@ class EngineFormViewModel : ViewModel() {
         }
     }
 
-    fun initializeImageFiles(context: Context) {
-        photoFile = ImageUtils.createImageFile(context)
-        photoUri = ImageUtils.getImageUri(context, photoFile)
+    fun prepareCameraTempFile(context: Context) {
+        tempCameraFile = ImageUtils.createImageFile(context.cacheDir)
+        tempCameraUri = ImageUtils.getImageUri(context, tempCameraFile)
     }
 
-    fun onGalleryImageSelected(context: Context, uri: Uri?) {
-        uri?.let {
-            imageUri = uri
-            imageBitmap = ImageUtils.uriToBitmap(context, uri)
+    /** Handles gallery-picked image */
+    fun onGalleryImageSelected(context: Context, sourceUri: Uri?) {
+        sourceUri ?: return
+        val savedFile = ImageUtils.copyToAppPrivateStorage(context, sourceUri)
+        imageUri = Uri.fromFile(savedFile)
+        imageBitmap = BitmapFactory.decodeFile(savedFile.absolutePath)
+    }
+
+    /** Handles camera-captured image */
+    fun onCameraImageCaptured(context: Context) {
+        val bitmap = BitmapFactory.decodeFile(tempCameraFile.absolutePath) ?: return
+
+        // Save to public gallery
+        saveToGallery(context, bitmap)
+
+        // Save private copy for app
+        val privateFile = ImageUtils.saveBitmapToPrivateStorage(context, bitmap)
+        imageUri = Uri.fromFile(privateFile)
+        imageBitmap = bitmap
+    }
+
+    private fun saveToGallery(context: Context, bitmap: Bitmap) {
+        val contentValues = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "engine_${System.currentTimeMillis()}.jpg")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/GarageBook")
         }
-    }
 
-    fun onCameraImageCaptured() {
-        imageUri = photoUri
-        imageBitmap = BitmapFactory.decodeFile(photoFile.absolutePath)
+        val uri = context.contentResolver.insert(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            contentValues
+        )
+
+        uri?.let {
+            context.contentResolver.openOutputStream(it)?.use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+            }
+        }
     }
 }

@@ -2,23 +2,18 @@ package com.example.garagebook.utils
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
-import android.os.Environment
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.*
+import java.io.FileOutputStream
+import java.io.InputStream
 
 object ImageUtils {
-    fun createImageFile(context: Context): File {
-        val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-        val storageDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
-        return File.createTempFile(
-            "JPEG_${timeStamp}_",
-            ".jpg",
-            storageDir
-        )
+
+    fun createImageFile(directory: File): File {
+        val fileName = "temp_${System.currentTimeMillis()}.jpg"
+        return File(directory, fileName)
     }
 
     fun getImageUri(context: Context, file: File): Uri {
@@ -29,13 +24,22 @@ object ImageUtils {
         )
     }
 
-    fun uriToBitmap(context: Context, uri: Uri): Bitmap? {
-        return try {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream)
+    fun copyToAppPrivateStorage(context: Context, sourceUri: Uri): File {
+        val inputStream: InputStream? = context.contentResolver.openInputStream(sourceUri)
+        val destFile = File(context.filesDir, "engine_${System.currentTimeMillis()}.jpg")
+        inputStream?.use { input ->
+            FileOutputStream(destFile).use { output ->
+                input.copyTo(output)
             }
-        } catch (e: Exception) {
-            null
         }
+        return destFile
+    }
+
+    fun saveBitmapToPrivateStorage(context: Context, bitmap: Bitmap): File {
+        val file = File(context.filesDir, "engine_${System.currentTimeMillis()}.jpg")
+        FileOutputStream(file).use { output ->
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)
+        }
+        return file
     }
 }
